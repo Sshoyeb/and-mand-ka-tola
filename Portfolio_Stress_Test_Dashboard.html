@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio Stress Test & Sensitivity Analysis Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --bg2: #13161e;
+    --bg3: #1a1e2a;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f0f2;
+    --text2: #8a8d99;
+    --text3: #555a6a;
+    --accent: #4f8ef7;
+    --accent2: #6366f1;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --purple: #a78bfa;
+    --teal: #2dd4bf;
+    --card-radius: 14px;
+    --font: 'DM Sans', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-left h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .header-left p {
+    font-size: 13px;
+    color: var(--text2);
+    font-family: var(--mono);
+  }
+  .header-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .badge {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    background: var(--bg2);
+  }
+  .badge.live { border-color: rgba(52,211,153,0.4); color: var(--green); background: rgba(52,211,153,0.08); }
+
+  /* METRIC CARDS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 1.25rem 1.4rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+  }
+  .metric-card.blue::before { background: var(--accent); }
+  .metric-card.green::before { background: var(--green); }
+  .metric-card.purple::before { background: var(--purple); }
+  .metric-card.amber::before { background: var(--amber); }
+  .metric-card .label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+  .metric-card .value {
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .metric-card.blue .value { color: var(--accent); }
+  .metric-card.green .value { color: var(--green); }
+  .metric-card.purple .value { color: var(--purple); }
+  .metric-card.amber .value { color: var(--amber); }
+  .metric-card .sub {
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  /* SECTION LABEL */
+  .section-label {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  /* CHART CARDS */
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 1.4rem;
+  }
+  .chart-card h3 {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 4px;
+    letter-spacing: -0.01em;
+  }
+  .chart-card .chart-sub {
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 14px;
+    font-family: var(--mono);
+  }
+
+  /* GRID LAYOUTS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .full-width { margin-bottom: 12px; }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text2);
+    font-family: var(--mono);
+  }
+  .leg-sq { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  /* SENSITIVITY TABLE */
+  .sens-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sens-table th {
+    text-align: left;
+    padding: 9px 12px;
+    font-size: 10px;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  .sens-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+  .sens-table tr:last-child td { border-bottom: none; }
+  .sens-table .company { font-weight: 600; letter-spacing: -0.01em; }
+  .sens-table .sector { color: var(--text3); font-size: 11px; font-family: var(--mono); }
+  .sens-table .beta { font-family: var(--mono); color: var(--text2); font-size: 12px; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-family: var(--mono);
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 20px;
+  }
+  .pill-red { background: rgba(248,113,113,0.12); color: #f87171; border: 1px solid rgba(248,113,113,0.25); }
+  .pill-amber { background: rgba(251,191,36,0.1); color: #fbbf24; border: 1px solid rgba(251,191,36,0.2); }
+  .pill-green { background: rgba(52,211,153,0.1); color: #34d399; border: 1px solid rgba(52,211,153,0.2); }
+
+  /* ALLOCATION BARS */
+  .alloc-wrap { margin-bottom: 10px; }
+  .alloc-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .alloc-name { font-size: 12px; font-family: var(--mono); color: var(--text2); width: 38px; flex-shrink: 0; }
+  .alloc-track { flex: 1; height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .alloc-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .alloc-pct { font-size: 11px; font-family: var(--mono); color: var(--text3); width: 32px; text-align: right; flex-shrink: 0; }
+
+  /* MONTE CARLO TABLE */
+  .mc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .mc-table th {
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 10px;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  .mc-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .mc-table tr:last-child td { border-bottom: none; }
+  .mc-table .metric-name { color: var(--text); font-size: 12px; font-family: var(--font); }
+  .mc-positive { color: var(--green) !important; }
+  .mc-negative { color: var(--red) !important; }
+
+  /* TABS */
+  .tab-row { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tab-btn {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .tab-btn.active { background: rgba(79,142,247,0.12); border-color: rgba(79,142,247,0.4); color: var(--accent); }
+
+  /* DIVIDER */
+  .divider { height: 1px; background: var(--border); margin: 1.5rem 0; }
+
+  /* FOOTER */
+  .footer {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .footer p { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+
+  /* SCENARIO CARDS */
+  .scenario-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+  .scenario-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 1.2rem;
+  }
+  .scenario-card .sc-num { font-size: 10px; font-family: var(--mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .scenario-card .sc-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; letter-spacing: -0.01em; }
+  .scenario-card .sc-prob { font-size: 11px; font-family: var(--mono); margin-bottom: 10px; }
+  .scenario-card .sc-sp { font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+  .scenario-card .sc-val { font-size: 1.1rem; font-weight: 600; font-family: var(--mono); }
+  .sc1 .sc-title { color: var(--red); }
+  .sc1 .sc-prob { color: rgba(248,113,113,0.6); }
+  .sc1 .sc-val { color: var(--red); }
+  .sc2 .sc-title { color: var(--amber); }
+  .sc2 .sc-prob { color: rgba(251,191,36,0.6); }
+  .sc2 .sc-val { color: var(--amber); }
+  .sc3 .sc-title { color: var(--purple); }
+  .sc3 .sc-prob { color: rgba(167,139,250,0.6); }
+  .sc3 .sc-val { color: var(--purple); }
+
+  /* BETA SENSITIVITY */
+  .beta-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .beta-table th {
+    text-align: right; padding: 7px 10px; font-size: 10px; font-family: var(--mono);
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3);
+    border-bottom: 1px solid var(--border); font-weight: 400;
+  }
+  .beta-table th:first-child { text-align: left; }
+  .beta-table td {
+    padding: 8px 10px; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 12px; color: var(--text2); text-align: right;
+  }
+  .beta-table td:first-child { text-align: left; color: var(--text); }
+  .beta-table tr:last-child td { border-bottom: none; }
+
+  @media print {
+    body { background: white; color: #111; padding: 1rem; }
+    .chart-card, .metric-card, .scenario-card { border-color: #ddd; background: white; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Portfolio Stress Test & Sensitivity Analysis</h1>
+    <p>Financial Risk Management · $500,000 Portfolio · Benchmark: S&P 500 (SPY) · May 2026</p>
+  </div>
+  <div class="header-badges">
+    <span class="badge">5 Holdings</span>
+    <span class="badge">3 Scenarios</span>
+    <span class="badge">10,000 Monte Carlo Iterations</span>
+    <span class="badge live">Risk-Free Rate: 4.8%</span>
+  </div>
+</div>
+
+<!-- BASELINE METRICS -->
+<p class="section-label">— Baseline portfolio metrics (pre-stress)</p>
+<div class="metrics-grid">
+  <div class="metric-card blue">
+    <p class="label">Portfolio Value</p>
+    <p class="value">$500K</p>
+    <p class="sub">Equal-weighted · 5 large-cap stocks</p>
+  </div>
+  <div class="metric-card purple">
+    <p class="label">Weighted Beta (β)</p>
+    <p class="value">0.92</p>
+    <p class="sub">Slightly less volatile than market</p>
+  </div>
+  <div class="metric-card green">
+    <p class="label">Sharpe Ratio</p>
+    <p class="value">1.18</p>
+    <p class="sub">Strong risk-adjusted performance</p>
+  </div>
+  <div class="metric-card amber">
+    <p class="label">Annualised Alpha (α)</p>
+    <p class="value">+2.4%</p>
+    <p class="sub">Outperforms benchmark by 2.4%</p>
+  </div>
+</div>
+
+<div class="metrics-grid">
+  <div class="metric-card blue">
+    <p class="label">Std. Deviation (σ)</p>
+    <p class="value">14.2%</p>
+    <p class="sub">Moderate annualised volatility</p>
+  </div>
+  <div class="metric-card purple">
+    <p class="label">Expected Annual Return</p>
+    <p class="value">11.6%</p>
+    <p class="sub">3-year historical average</p>
+  </div>
+  <div class="metric-card green">
+    <p class="label">Max Drawdown (3yr)</p>
+    <p class="value">−18.3%</p>
+    <p class="sub">2024 rate spike period</p>
+  </div>
+  <div class="metric-card amber">
+    <p class="label">VaR (95%, 1-month)</p>
+    <p class="value">$36.2K</p>
+    <p class="sub">Normal market conditions</p>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SCENARIO OVERVIEW -->
+<p class="section-label">— Black swan scenario overview</p>
+<div class="scenario-grid">
+  <div class="scenario-card sc1">
+    <p class="sc-num">Scenario 01</p>
+    <p class="sc-title">Global Tech Blackout</p>
+    <p class="sc-prob">Probability: ~2–3% · Duration: 2–4 weeks acute</p>
+    <p class="sc-sp">S&P 500 drawdown</p>
+    <p class="sc-val">−28%</p>
+    <div style="margin-top:10px;font-size:11px;color:var(--text3)">VIX spike to 65–75 · State-sponsored cyberattack</div>
+  </div>
+  <div class="scenario-card sc2">
+    <p class="sc-num">Scenario 02</p>
+    <p class="sc-title">Energy Supply Shock</p>
+    <p class="sc-prob">Probability: ~5–7% · Duration: 4–8 weeks acute</p>
+    <p class="sc-sp">S&P 500 drawdown</p>
+    <p class="sc-val">−16%</p>
+    <div style="margin-top:10px;font-size:11px;color:var(--text3)">Oil +35% · Strait of Hormuz closure</div>
+  </div>
+  <div class="scenario-card sc3">
+    <p class="sc-num">Scenario 03</p>
+    <p class="sc-title">Pandemic Resurgence</p>
+    <p class="sc-prob">Probability: ~4–6% · Duration: 4–10 weeks acute</p>
+    <p class="sc-sp">S&P 500 drawdown</p>
+    <p class="sc-val">−22%</p>
+    <div style="margin-top:10px;font-size:11px;color:var(--text3)">VIX spike to 55–65 · Novel pathogen R₀ ~5.5</div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- CHARTS ROW 1 -->
+<p class="section-label">— Key metrics: before vs. after stress</p>
+<div class="grid-2">
+  <div class="chart-card">
+    <h3>Sharpe Ratio</h3>
+    <p class="chart-sub">Deteriorates sharply across all scenarios</p>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-sq" style="background:#4f8ef7"></span>Baseline</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#f87171"></span>Tech blackout</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#fbbf24"></span>Energy shock</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#a78bfa"></span>Pandemic</span>
+    </div>
+    <div style="position:relative;height:220px;">
+      <canvas id="sharpeChart" role="img" aria-label="Sharpe ratio comparison: Baseline 1.18, Tech blackout 0.21, Energy shock 0.54, Pandemic 0.33">Baseline: 1.18 | Tech blackout: 0.21 | Energy shock: 0.54 | Pandemic: 0.33</canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <h3>Portfolio Beta (β)</h3>
+    <p class="chart-sub">Correlation convergence amplifies market sensitivity</p>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-sq" style="background:#4f8ef7"></span>Baseline</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#f87171"></span>Tech blackout</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#fbbf24"></span>Energy shock</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#a78bfa"></span>Pandemic</span>
+    </div>
+    <div style="position:relative;height:220px;">
+      <canvas id="betaChart" role="img" aria-label="Portfolio beta: Baseline 0.92, Tech blackout 1.48, Energy shock 1.21, Pandemic 1.35">Baseline: 0.92 | Tech blackout: 1.48 | Energy shock: 1.21 | Pandemic: 1.35</canvas>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="chart-card">
+    <h3>Annualised Alpha (α)</h3>
+    <p class="chart-sub">From outperforming to significantly underperforming</p>
+    <div style="position:relative;height:200px;">
+      <canvas id="alphaChart" role="img" aria-label="Alpha: Baseline +2.4%, Tech blackout -8.9%, Energy shock -3.2%, Pandemic -6.1%">Baseline: +2.4% | Tech blackout: -8.9% | Energy shock: -3.2% | Pandemic: -6.1%</canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <h3>Value at Risk — 95%, 1-month</h3>
+    <p class="chart-sub">Maximum expected loss at 95% confidence</p>
+    <div style="position:relative;height:200px;">
+      <canvas id="varChart" role="img" aria-label="VaR: Normal $36,200 | Tech blackout $112,400 | Energy shock $68,700 | Pandemic $89,100">Normal $36,200 | Tech: $112,400 | Energy: $68,700 | Pandemic: $89,100</canvas>
+    </div>
+  </div>
+</div>
+
+<div class="full-width">
+  <div class="chart-card">
+    <h3>Portfolio Return & Volatility — All Scenarios</h3>
+    <p class="chart-sub">Return (%) vs standard deviation (%) — stress amplifies volatility 2–3×</p>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-sq" style="background:#4f8ef7"></span>Return (%)</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#f87171"></span>Std. deviation (%)</span>
+    </div>
+    <div style="position:relative;height:200px;">
+      <canvas id="retVolChart" role="img" aria-label="Return vs volatility: Baseline 11.6% / 14.2%, Tech -17.2% / 38.6%, Energy -7.8% / 28.4%, Pandemic -12.6% / 33.1%">Baseline: 11.6% / 14.2% | Tech: -17.2% / 38.6% | Energy: -7.8% / 28.4% | Pandemic: -12.6% / 33.1%</canvas>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- SENSITIVITY MATRIX -->
+<p class="section-label">— Sensitivity matrix: stock-level impact by scenario</p>
+<div class="full-width">
+  <div class="chart-card">
+    <h3>Impact Matrix</h3>
+    <p class="chart-sub">Estimated price / return impact over the acute shock window</p>
+    <table class="sens-table">
+      <thead>
+        <tr>
+          <th>Company</th>
+          <th>Sector</th>
+          <th>Beta (β)</th>
+          <th>3-Yr Alpha</th>
+          <th>Std Dev (σ)</th>
+          <th>Scenario 1: Tech Blackout</th>
+          <th>Scenario 2: Energy Shock</th>
+          <th>Scenario 3: Pandemic</th>
+          <th>Resilience</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="company">AAPL</span></td>
+          <td><span class="sector">Technology</span></td>
+          <td><span class="beta">1.24</span></td>
+          <td style="color:var(--green);font-family:var(--mono);font-size:12px">+3.8%</td>
+          <td style="font-family:var(--mono);font-size:12px;color:var(--text2)">22.1%</td>
+          <td><span class="pill pill-red">−38%</span></td>
+          <td><span class="pill pill-amber">−8%</span></td>
+          <td><span class="pill pill-red">−22%</span></td>
+          <td><span class="pill pill-red">Low</span></td>
+        </tr>
+        <tr>
+          <td><span class="company">XOM</span></td>
+          <td><span class="sector">Energy</span></td>
+          <td><span class="beta">0.89</span></td>
+          <td style="color:var(--green);font-family:var(--mono);font-size:12px">+1.2%</td>
+          <td style="font-family:var(--mono);font-size:12px;color:var(--text2)">18.6%</td>
+          <td><span class="pill pill-green">−5%</span></td>
+          <td><span class="pill pill-green">+18%</span></td>
+          <td><span class="pill pill-red">−18%</span></td>
+          <td><span class="pill pill-amber">Mixed</span></td>
+        </tr>
+        <tr>
+          <td><span class="company">JNJ</span></td>
+          <td><span class="sector">Healthcare</span></td>
+          <td><span class="beta">0.62</span></td>
+          <td style="color:var(--green);font-family:var(--mono);font-size:12px">+0.9%</td>
+          <td style="font-family:var(--mono);font-size:12px;color:var(--text2)">10.4%</td>
+          <td><span class="pill pill-green">−6%</span></td>
+          <td><span class="pill pill-green">−4%</span></td>
+          <td><span class="pill pill-green">+4%</span></td>
+          <td><span class="pill pill-green">High</span></td>
+        </tr>
+        <tr>
+          <td><span class="company">PG</span></td>
+          <td><span class="sector">Consumer Staples</span></td>
+          <td><span class="beta">0.55</span></td>
+          <td style="color:var(--green);font-family:var(--mono);font-size:12px">+1.4%</td>
+          <td style="font-family:var(--mono);font-size:12px;color:var(--text2)">9.8%</td>
+          <td><span class="pill pill-green">−4%</span></td>
+          <td><span class="pill pill-green">−5%</span></td>
+          <td><span class="pill pill-green">+2%</span></td>
+          <td><span class="pill pill-green">High</span></td>
+        </tr>
+        <tr>
+          <td><span class="company">JPM</span></td>
+          <td><span class="sector">Financials</span></td>
+          <td><span class="beta">1.18</span></td>
+          <td style="color:var(--green);font-family:var(--mono);font-size:12px">+4.1%</td>
+          <td style="font-family:var(--mono);font-size:12px;color:var(--text2)">20.3%</td>
+          <td><span class="pill pill-red">−18%</span></td>
+          <td><span class="pill pill-red">−22%</span></td>
+          <td><span class="pill pill-red">−28%</span></td>
+          <td><span class="pill pill-red">Low</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- ALLOCATION + MITIGATION -->
+<p class="section-label">— Mitigation strategy & revised allocation</p>
+<div class="grid-2">
+  <div class="chart-card">
+    <h3>Portfolio Allocation</h3>
+    <p class="chart-sub">Current vs. revised defensive rebalancing</p>
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="showAlloc('current', this)">Current</button>
+      <button class="tab-btn" onclick="showAlloc('revised', this)">Revised</button>
+    </div>
+    <div id="allocBars"></div>
+    <div id="allocNote" style="margin-top:12px;font-size:11px;color:var(--text3);font-family:var(--mono)"></div>
+  </div>
+  <div class="chart-card">
+    <h3>Mitigation Impact on Sharpe Ratio</h3>
+    <p class="chart-sub">Stressed Sharpe improves across all three scenarios</p>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-sq" style="background:#555a6a"></span>Original (stressed)</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#34d399"></span>Revised (stressed)</span>
+    </div>
+    <div style="position:relative;height:220px;">
+      <canvas id="mitigChart" role="img" aria-label="Mitigation Sharpe improvement: Tech 0.21 to 0.39, Energy 0.54 to 0.68, Pandemic 0.33 to 0.51">Tech: 0.21→0.39 | Energy: 0.54→0.68 | Pandemic: 0.33→0.51</canvas>
+    </div>
+  </div>
+</div>
+
+<div class="grid-3">
+  <div class="chart-card">
+    <h3>Beta — Revised vs. Stressed</h3>
+    <p class="chart-sub">Portfolio beta reduced from 0.92 → 0.753</p>
+    <div style="position:relative;height:180px;">
+      <canvas id="betaRevChart" role="img" aria-label="Beta comparison: Original stressed vs revised stressed across three scenarios">Beta comparison across scenarios</canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <h3>Max Drawdown Reduction</h3>
+    <p class="chart-sub">Scenario 1 improves by −7.6 percentage points</p>
+    <div style="position:relative;height:180px;">
+      <canvas id="drawdownChart" role="img" aria-label="Max drawdown: Original vs revised. Scenario 1: -22.8% to -15.2%, Scenario 2: -11.4% to -9.1%, Scenario 3: -16.9% to -12.4%">Drawdown comparison</canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <h3>VaR Improvement (Scenario 1)</h3>
+    <p class="chart-sub">$30,800 reduction in worst-case exposure</p>
+    <div style="position:relative;height:180px;">
+      <canvas id="varImpChart" role="img" aria-label="VaR improvement in Scenario 1: $112,400 original vs $81,600 revised">VaR: $112,400 → $81,600</canvas>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- BETA SENSITIVITY TABLE -->
+<p class="section-label">— AAPL weight sensitivity analysis</p>
+<div class="grid-2">
+  <div class="chart-card">
+    <h3>AAPL Concentration & Portfolio Beta</h3>
+    <p class="chart-sub">Higher AAPL weight amplifies crisis beta significantly</p>
+    <table class="beta-table">
+      <thead>
+        <tr>
+          <th>AAPL Weight</th>
+          <th>Normal Beta</th>
+          <th>Scenario 1 Beta</th>
+          <th>Beta Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>10%</td>
+          <td>0.87</td>
+          <td>1.31</td>
+          <td style="color:var(--red)">+0.44</td>
+        </tr>
+        <tr style="background:rgba(79,142,247,0.06)">
+          <td style="color:var(--accent)">20% (current)</td>
+          <td>0.92</td>
+          <td>1.48</td>
+          <td style="color:var(--red)">+0.56</td>
+        </tr>
+        <tr>
+          <td>30%</td>
+          <td>0.97</td>
+          <td>1.65</td>
+          <td style="color:var(--red)">+0.68</td>
+        </tr>
+        <tr>
+          <td>40%</td>
+          <td>1.02</td>
+          <td>1.82</td>
+          <td style="color:var(--red)">+0.80</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="chart-card">
+    <h3>AAPL Weight vs. Stressed Beta</h3>
+    <p class="chart-sub">Concentration risk grows non-linearly during tech shocks</p>
+    <div style="position:relative;height:200px;">
+      <canvas id="aaplSensChart" role="img" aria-label="AAPL weight sensitivity: as AAPL weight increases from 10% to 40%, stressed beta rises from 1.31 to 1.82">AAPL weight sensitivity chart</canvas>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- MONTE CARLO -->
+<p class="section-label">— Monte Carlo simulation outputs (10,000 iterations)</p>
+<div class="full-width">
+  <div class="chart-card">
+    <h3>Simulation Summary</h3>
+    <p class="chart-sub">Multivariate normal distribution with Cholesky decomposition · stressed correlation & volatility inputs</p>
+    <table class="mc-table">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Normal</th>
+          <th>Scenario 1: Tech Blackout</th>
+          <th>Scenario 2: Energy Shock</th>
+          <th>Scenario 3: Pandemic</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="metric-name">Mean return (1-month)</td>
+          <td class="mc-positive">+0.95%</td>
+          <td class="mc-negative">−17.2%</td>
+          <td class="mc-negative">−7.8%</td>
+          <td class="mc-negative">−12.6%</td>
+        </tr>
+        <tr>
+          <td class="metric-name">Std. deviation</td>
+          <td>4.1%</td>
+          <td>11.5%</td>
+          <td>8.4%</td>
+          <td>9.7%</td>
+        </tr>
+        <tr>
+          <td class="metric-name">5th percentile (VaR 95%)</td>
+          <td>−5.8%</td>
+          <td class="mc-negative">−36.2%</td>
+          <td class="mc-negative">−21.4%</td>
+          <td class="mc-negative">−28.9%</td>
+        </tr>
+        <tr>
+          <td class="metric-name">1st percentile (CVaR 99%)</td>
+          <td>−8.2%</td>
+          <td class="mc-negative">−46.1%</td>
+          <td class="mc-negative">−29.7%</td>
+          <td class="mc-negative">−38.4%</td>
+        </tr>
+        <tr>
+          <td class="metric-name">Volatility scalar</td>
+          <td>1.0×</td>
+          <td>2.8×</td>
+          <td>2.1×</td>
+          <td>2.4×</td>
+        </tr>
+        <tr>
+          <td class="metric-name">Avg. correlation (ρ)</td>
+          <td>0.35</td>
+          <td>0.71</td>
+          <td>0.58</td>
+          <td>0.65</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="footer">
+  <p>Financial Risk Management Assignment · May 2026 · AI-assisted analysis (Claude Sonnet, Anthropic) + Excel Monte Carlo</p>
+  <p>For educational purposes only · Not financial advice</p>
+</div>
+
+<script>
+const C = Chart;
+const darkGrid = 'rgba(255,255,255,0.06)';
+const tickColor = '#555a6a';
+const baseOpts = (yOpts={}) => ({
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 10, family: "'DM Mono', monospace" } } },
+    y: { grid: { color: darkGrid }, ticks: { color: tickColor, font: { size: 10, family: "'DM Mono', monospace" } }, ...yOpts }
+  }
+});
+
+const labels4 = ['Baseline','Tech blackout','Energy shock','Pandemic'];
+const scColors = ['#4f8ef7','#f87171','#fbbf24','#a78bfa'];
+
+new C(document.getElementById('sharpeChart'), {
+  type:'bar',
+  data:{ labels:labels4, datasets:[{ label:'Sharpe', data:[1.18,0.21,0.54,0.33], backgroundColor:scColors, borderRadius:5, borderSkipped:false }]},
+  options:{ ...baseOpts({ min:0, max:1.5, ticks:{ callback:v=>v.toFixed(2), color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('betaChart'), {
+  type:'bar',
+  data:{ labels:labels4, datasets:[{ label:'Beta', data:[0.92,1.48,1.21,1.35], backgroundColor:scColors, borderRadius:5, borderSkipped:false }]},
+  options:{ ...baseOpts({ min:0, max:1.8, ticks:{ callback:v=>v.toFixed(2), color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('alphaChart'), {
+  type:'bar',
+  data:{ labels:labels4, datasets:[{ label:'Alpha (%)', data:[2.4,-8.9,-3.2,-6.1], backgroundColor:['#34d399','#f87171','#f87171','#f87171'], borderRadius:5, borderSkipped:false }]},
+  options:{ ...baseOpts({ ticks:{ callback:v=>v+'%', color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('varChart'), {
+  type:'bar',
+  data:{ labels:['Normal','Tech blackout','Energy shock','Pandemic'], datasets:[{ label:'VaR ($)', data:[36200,112400,68700,89100], backgroundColor:['#34d399','#f87171','#fbbf24','#a78bfa'], borderRadius:5, borderSkipped:false, indexAxis:'y' }]},
+  options:{
+    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ display:false } },
+    scales:{
+      x:{ grid:{ color:darkGrid }, ticks:{ color:tickColor, font:{size:10,family:"'DM Mono',monospace"}, callback:v=>'$'+(v/1000).toFixed(0)+'K' } },
+      y:{ grid:{ display:false }, ticks:{ color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }
+    }
+  }
+});
+
+new C(document.getElementById('retVolChart'), {
+  type:'bar',
+  data:{ labels:labels4, datasets:[
+    { label:'Return (%)', data:[11.6,-17.2,-7.8,-12.6], backgroundColor:'#4f8ef7', borderRadius:5, borderSkipped:false },
+    { label:'Std. deviation (%)', data:[14.2,38.6,28.4,33.1], backgroundColor:'#f87171', borderRadius:5, borderSkipped:false }
+  ]},
+  options:{ ...baseOpts({ ticks:{ callback:v=>v+'%', color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('mitigChart'), {
+  type:'bar',
+  data:{ labels:['Tech blackout','Energy shock','Pandemic'], datasets:[
+    { label:'Original', data:[0.21,0.54,0.33], backgroundColor:'#555a6a', borderRadius:5, borderSkipped:false },
+    { label:'Revised',  data:[0.39,0.68,0.51], backgroundColor:'#34d399', borderRadius:5, borderSkipped:false }
+  ]},
+  options:{ ...baseOpts({ min:0, max:0.9, ticks:{ callback:v=>v.toFixed(2), color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('betaRevChart'), {
+  type:'bar',
+  data:{ labels:['Tech blackout','Energy shock','Pandemic'], datasets:[
+    { label:'Original stressed', data:[1.48,1.21,1.35], backgroundColor:'#555a6a', borderRadius:4, borderSkipped:false },
+    { label:'Revised stressed',  data:[1.19,1.08,0.97], backgroundColor:'#4f8ef7', borderRadius:4, borderSkipped:false }
+  ]},
+  options:{ ...baseOpts({ min:0, max:1.8, ticks:{ callback:v=>v.toFixed(2), color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('drawdownChart'), {
+  type:'bar',
+  data:{ labels:['Tech blackout','Energy shock','Pandemic'], datasets:[
+    { label:'Original', data:[-22.8,-11.4,-16.9], backgroundColor:'#555a6a', borderRadius:4, borderSkipped:false },
+    { label:'Revised',  data:[-15.2,-9.1,-12.4],  backgroundColor:'#34d399', borderRadius:4, borderSkipped:false }
+  ]},
+  options:{ ...baseOpts({ ticks:{ callback:v=>v+'%', color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('varImpChart'), {
+  type:'bar',
+  data:{ labels:['Original','Revised'], datasets:[
+    { label:'VaR ($)', data:[112400,81600], backgroundColor:['#f87171','#34d399'], borderRadius:4, borderSkipped:false }
+  ]},
+  options:{ ...baseOpts({ ticks:{ callback:v=>'$'+(v/1000).toFixed(0)+'K', color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+new C(document.getElementById('aaplSensChart'), {
+  type:'line',
+  data:{ labels:['10%','20%','30%','40%'], datasets:[
+    { label:'Normal beta', data:[0.87,0.92,0.97,1.02], borderColor:'#4f8ef7', backgroundColor:'rgba(79,142,247,0.08)', fill:true, tension:0.3, borderWidth:2, pointRadius:4, pointBackgroundColor:'#4f8ef7' },
+    { label:'Stressed beta', data:[1.31,1.48,1.65,1.82], borderColor:'#f87171', backgroundColor:'rgba(248,113,113,0.08)', fill:true, tension:0.3, borderWidth:2, pointRadius:4, pointBackgroundColor:'#f87171', borderDash:[4,3] }
+  ]},
+  options:{ ...baseOpts({ min:0.7, max:2.0, ticks:{ callback:v=>v.toFixed(2), color:tickColor, font:{size:10,family:"'DM Mono',monospace"} } }) }
+});
+
+const allocData = {
+  current: [
+    { name:'AAPL', pct:20, color:'#f87171' },
+    { name:'XOM',  pct:20, color:'#fbbf24' },
+    { name:'JNJ',  pct:20, color:'#34d399' },
+    { name:'PG',   pct:20, color:'#34d399' },
+    { name:'JPM',  pct:20, color:'#f87171' }
+  ],
+  revised: [
+    { name:'AAPL', pct:12, color:'#f87171' },
+    { name:'XOM',  pct:15, color:'#fbbf24' },
+    { name:'JNJ',  pct:25, color:'#34d399' },
+    { name:'PG',   pct:25, color:'#34d399' },
+    { name:'JPM',  pct:13, color:'#f87171' },
+    { name:'GLD',  pct:5,  color:'#a78bfa' },
+    { name:'XLU',  pct:5,  color:'#a78bfa' }
+  ]
+};
+const allocNotes = {
+  current: 'Defensive (JNJ+PG): 40% · Cyclical (AAPL+JPM+XOM): 60%',
+  revised:  'Defensive (JNJ+PG+GLD+XLU): 60% · Cyclical: 40% · Beta: 0.753'
+};
+
+function showAlloc(mode, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const bars = document.getElementById('allocBars');
+  const note = document.getElementById('allocNote');
+  note.textContent = allocNotes[mode];
+  bars.innerHTML = allocData[mode].map(d => `
+    <div class="alloc-row">
+      <span class="alloc-name">${d.name}</span>
+      <div class="alloc-track"><div class="alloc-fill" style="width:${d.pct*5}%;background:${d.color}"></div></div>
+      <span class="alloc-pct">${d.pct}%</span>
+    </div>
+  `).join('');
+}
+showAlloc('current', null);
+document.querySelector('.tab-btn').classList.add('active');
+</script>
+</body>
+</html>
